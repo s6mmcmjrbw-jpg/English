@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>英语逐句听读练习</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-[#faf8f4] text-stone-900 font-sans antialiased selection:bg-amber-200/70">
+  <!-- 顶部主容器 -->
+  <div class="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-5 pb-16">
+    <!-- 页头 -->
+    <header class="mb-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-medium tracking-wider text-amber-800/90 uppercase">Daily Listening &amp; Reading</p>
+          <h1 class="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">英语逐句听读</h1>
+          <p class="mt-1.5 text-sm text-stone-600">点每句左侧按钮即可朗读，再点停止。生词已高亮，朗读时会自动去掉星号。</p>
+        </div>
+        <span id="sentenceCountBadge" class="shrink-0 rounded-full bg-stone-200/80 px-3 py-1 text-xs font-medium text-stone-700">20 句</span>
+      </div>
+    </header>
+
+    <!-- 状态提示条（替代 alert） -->
+    <div id="statusBanner" class="hidden mb-4 rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status" aria-live="polite"></div>
+
+    <!-- 控制面板 -->
+    <section class="rounded-2xl border border-stone-200/90 bg-[#fffdf9] p-4 sm:p-5 shadow-sm mb-5 space-y-4" aria-label="朗读设置">
+      <!-- 开关行 -->
+      <div class="flex flex-wrap gap-2">
+        <button id="repeatToggleBtn" type="button" aria-pressed="false"
+          class="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm font-medium text-stone-700 transition active:scale-[0.99]">
+          <span class="h-2 w-2 rounded-full bg-stone-400" data-dot></span>
+          <span>单句循环</span>
+        </button>
+
+        <button id="highlightToggleBtn" type="button" aria-pressed="true"
+          class="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-amber-400 bg-amber-100/80 px-3.5 py-2.5 text-sm font-medium text-amber-950 transition active:scale-[0.99]">
+          <span class="h-2 w-2 rounded-full bg-amber-600" data-dot></span>
+          <span>高亮当前句</span>
+        </button>
+
+        <button id="translationToggleBtn" type="button" aria-pressed="true"
+          class="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-stone-800 bg-stone-900 px-3.5 py-2.5 text-sm font-medium text-stone-50 transition active:scale-[0.99]">
+          <span class="h-2 w-2 rounded-full bg-amber-400" data-dot></span>
+          <span>显示中文</span>
+        </button>
+
+        <button id="stopAllBtn" type="button"
+          class="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-600 hover:text-stone-900 hover:border-stone-300 transition active:scale-[0.99]">
+          <span>停止朗读</span>
+        </button>
+      </div>
+
+      <!-- 语速选择 -->
+      <div>
+        <div class="text-xs font-medium text-stone-500 mb-2">语速</div>
+        <div id="rateButtons" class="grid grid-cols-3 sm:grid-cols-6 gap-2" role="group" aria-label="语速选择"></div>
+      </div>
+
+      <!-- 语言筛选与音色选择 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="langFilterSelect" class="block text-xs font-medium text-stone-500 mb-1.5">语言筛选</label>
+          <select id="langFilterSelect"
+            class="w-full min-h-[44px] rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200">
+            <option value="all">全部英语</option>
+            <option value="en-US">美式英语 (en-US)</option>
+            <option value="en-GB">英式英语 (en-GB)</option>
+            <option value="en-AU">澳式英语 (en-AU)</option>
+            <option value="other">其他英语</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="voiceSelect" class="block text-xs font-medium text-stone-500 mb-1.5">音色</label>
+          <select id="voiceSelect"
+            class="w-full min-h-[44px] rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200">
+            <option value="">系统默认英语语音</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 音色说明 -->
+      <p id="voiceHint" class="text-xs text-stone-500 leading-relaxed">
+        音色来自手机或电脑系统自带语音包；若微信内打开无声，请点右上角改用系统浏览器。
+      </p>
+    </section>
+
+    <!-- 折叠导入面板 -->
+    <section class="rounded-2xl border border-stone-200/90 bg-[#fffdf9] shadow-sm mb-6 overflow-hidden">
+      <button id="importAccordionBtn" type="button" aria-expanded="false" aria-controls="importPanelBody"
+        class="w-full min-h-[48px] flex items-center justify-between px-4 sm:px-5 py-3 text-left text-sm font-semibold text-stone-800 hover:bg-stone-50/80 transition">
+        <span>导入新文章</span>
+        <span id="importChevron" class="text-xs font-medium text-stone-500">展开</span>
+      </button>
+
+      <div id="importPanelBody" class="hidden border-t border-stone-200/80 px-4 sm:px-5 py-4 space-y-3">
+        <p class="text-xs text-stone-600 leading-relaxed">
+          每行一句，格式为 <code class="rounded bg-stone-100 px-1.5 py-0.5 text-stone-800">English with **highlights** | 中文翻译</code>（中文可省略，行首序号会自动清理）。
+        </p>
+        <textarea id="importTextarea" rows="6" placeholder="例如：&#10;Consistent effort helps you **achieve** steady growth. | 持续的努力能帮你取得稳步成长。"
+          class="w-full rounded-xl border border-stone-200 bg-white p-3 text-sm leading-relaxed text-stone-800 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"></textarea>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="applyImportBtn" type="button"
+            class="min-h-[44px] rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-stone-50 hover:bg-stone-800 transition active:scale-[0.99]">
+            应用并保存
+          </button>
+          <button id="fillCurrentBtn" type="button"
+            class="min-h-[44px] rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50 transition active:scale-[0.99]">
+            填入当前内容
+          </button>
+          <button id="resetDefaultBtn" type="button"
+            class="min-h-[44px] rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-100 transition active:scale-[0.99]">
+            恢复默认 20 句
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 句子列表 -->
+    <main>
+      <ol id="sentenceList" class="space-y-3" aria-label="英语句子列表"></ol>
+    </main>
+
+    <!-- 底部提示 -->
+    <footer class="mt-8 text-center text-xs text-stone-500 leading-relaxed">
+      生词以琥珀色底纹标出；关闭“显示中文”后可先盲听再核对。
+    </footer>
+  </div>
+
+  <script>
+    // 默认预置的 20 句（保留 **生词** 标记与中文翻译）
+    const DEFAULT_RAW_TEXT = [
+      'Modern society is changing fast, and people often face **pressure** from work and daily life. | 现代社会变化很快，人们常常面临来自工作和日常生活的压力。',
+      'When I feel tired, I try to **maintain** a simple **schedule** so my days do not feel chaotic. | 当我感到疲惫时，我会尽量维持一个简单的日程安排，让自己的日子不至于乱成一团。',
+      'A balanced diet and enough sleep are **essential** for both physical health and **cognitive** focus. | 均衡的饮食和充足的睡眠，对身体健康和认知专注力都至关重要。',
+      'Some **colleagues** argue that drinking too much coffee hurts **productivity**, while others say it helps them stay alert. | 一些同事认为喝太多咖啡会损害工作效率，而另一些人则说这能帮他们保持清醒。',
+      'Recently, our team started to **conduct** a small project on **innovation** in creative industries. | 最近，我们团队开始针对创意产业中的创新开展一个小项目。',
+      'At first, we were **vulnerable** to doubt because our **budget** was tight and time was short. | 一开始，我们很容易受到质疑动摇，因为我们的预算紧张，时间也很紧迫。',
+      'However, we decided to **adopt** a more flexible **approach** instead of following only **conventional** rules. | 不过，我们决定采用更灵活的方法，而不是只墨守传统的规则。',
+      'Every member was **responsible** for a **specific** part of the research, which made our teamwork smooth. | 每位成员都对研究的某一个具体部分负责，这让我们的团队合作很顺畅。',
+      'We **estimate** that good **communication** can **enhance** efficiency far more than working overtime. | 我们估计，良好的沟通在提升效率方面，远远胜过单纯加班。',
+      'During our meeting, someone shared a fresh **perspective** that helped us see the **concept** more clearly. | 开会时，有人分享了一个新的视角，帮助我们更清晰地理解了这个概念。',
+      'We did not **ignore** small **details**, because tiny mistakes can **generate** big problems later. | 我们没有忽视小细节，因为微小的错误日后可能会引发大问题。',
+      'To **illustrate** our main point, we used real **evidence** and charts instead of vague **claims**. | 为了说明核心观点，我们使用了真实的证据和图表，而不是含糊的说法。',
+      'A **significant** **trend** in this field is that people care more about sustainability and **ecosystem** protection. | 这个领域一个显著的趋势是，人们越来越关注可持续发展和生态系统保护。',
+      '**Various** **factors**, such as **consumption** habits and resource **management**, can shape the final outcome. | 多种因素，比如消费习惯和资源管理，都会影响最终的结果。',
+      'When a **crisis** or sudden change **occurs**, calm judgment becomes more valuable than panic. | 当危机或突发变化发生时，冷静的判断力比恐慌更有价值。',
+      'Some people **advocate** bold action, while others prefer to evaluate every **option** carefully first. | 有些人提倡大胆行动，而另一些人则更倾向于先仔细评估每一个选项。',
+      'It is okay to **admit** what you do not know yet, because honesty builds real **confidence**. | 承认自己还不知道的事情没关系，因为坦诚能建立真正的自信。',
+      'Consistent effort can **motivate** you to move **beyond** your comfort zone and achieve steady growth. | 持续的努力能激励你超越舒适区，并取得稳步成长。',
+      'Looking back, even small **achievements** are worth a gentle **reward** after a long week. | 回头看看，在漫长的一周结束后，哪怕小小的成就也值得一份温柔的奖励。',
+      'Every experience adds something **unique** to your story, helping you **identify** what truly matters to you. | 每一段经历都会为你的故事增添独特的色彩，帮你辨认出什么对你才真正重要。'
+    ].join('\n');
+
+    const STORAGE_KEY = 'english_sentence_reader_v1';
+    const RATE_OPTIONS = [0.75, 0.9, 1.0, 1.15, 1.3, 1.5];
+    const REPEAT_PAUSE_MS = 480;
+
+    // 应用状态
+    const state = {
+      sentences: [],
+      activeIndex: -1,
+      isPlaying: false,
+      rate: 1.0,
+      repeatCurrent: false,
+      highlightActive: true,
+      showTranslation: true,
+      langFilter: 'all',
+      selectedVoiceURI: '',
+      voices: [],
+      playbackToken: 0,
+      repeatTimerId: null
+    };
+
+    // DOM 引用
+    const el = {
+      statusBanner: document.getElementById('statusBanner'),
+      sentenceCountBadge: document.getElementById('sentenceCountBadge'),
+      repeatToggleBtn: document.getElementById('repeatToggleBtn'),
+      highlightToggleBtn: document.getElementById('highlightToggleBtn'),
+      translationToggleBtn: document.getElementById('translationToggleBtn'),
+      stopAllBtn: document.getElementById('stopAllBtn'),
+      rateButtons: document.getElementById('rateButtons'),
+      langFilterSelect: document.getElementById('langFilterSelect'),
+      voiceSelect: document.getElementById('voiceSelect'),
+      voiceHint: document.getElementById('voiceHint'),
+      importAccordionBtn: document.getElementById('importAccordionBtn'),
+      importChevron: document.getElementById('importChevron'),
+      importPanelBody: document.getElementById('importPanelBody'),
+      importTextarea: document.getElementById('importTextarea'),
+      applyImportBtn: document.getElementById('applyImportBtn'),
+      fillCurrentBtn: document.getElementById('fillCurrentBtn'),
+      resetDefaultBtn: document.getElementById('resetDefaultBtn'),
+      sentenceList: document.getElementById('sentenceList')
+    };
+
+    /**
+     * 显示页面内提示信息，避免使用 alert/confirm。
+     */
+    function showBanner(message, tone = 'amber') {
+      if (!message) {
+        el.statusBanner.classList.add('hidden');
+        el.statusBanner.textContent = '';
+        return;
+      }
+      const toneClasses = tone === 'stone'
+        ? 'border-stone-300 bg-stone-100 text-stone-800'
+        : 'border-amber-300/80 bg-amber-50 text-amber-950';
+      el.statusBanner.className = `mb-4 rounded-2xl border px-4 py-3 text-sm ${toneClasses}`;
+      el.statusBanner.textContent = message;
+    }
+
+    /**
+     * 解析多行文本为句子对象数组。
+     * 每行支持 `English with **word** | 中文翻译`。
+     */
+    function parseLines(rawText) {
+      const lines = String(rawText || '').split(/\r?\n/);
+      const parsed = [];
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+
+        // 分割英文与中文（兼容半角 | 与全角 ｜）
+        const sepIndex = trimmed.search(/[|｜]/);
+        let enRaw = sepIndex >= 0 ? trimmed.slice(0, sepIndex).trim() : trimmed;
+        const zh = sepIndex >= 0 ? trimmed.slice(sepIndex + 1).trim() : '';
+
+        // 去掉粘贴时可能带有的行首序号，如 "1. "、"1、"
+        enRaw = enRaw.replace(/^\d+\s*[.、)\]]\s*/, '').trim();
+        if (!enRaw) continue;
+
+        parsed.push({
+          enRaw,
+          enPlain: stripHighlightMarkers(enRaw),
+          zh
+        });
+      }
+      return parsed;
+    }
+
+    /**
+     * 去掉 **生词** 星号，确保语音合成不会把星号读出来。
+     */
+    function stripHighlightMarkers(text) {
+      return text.replace(/\*\*([^*]+?)\*\*/g, '$1').replace(/\*\*/g, '');
+    }
+
+    /**
+     * 安全构建带生词高亮的英文 DOM 片段（不使用 innerHTML 拼接用户输入）。
+     */
+    function buildHighlightedFragment(enRaw) {
+      const fragment = document.createDocumentFragment();
+      const pattern = /\*\*([^*]+?)\*\*/g;
+      let lastIndex = 0;
+      let match;
+
+      while ((match = pattern.exec(enRaw)) !== null) {
+        if (match.index > lastIndex) {
+          fragment.appendChild(document.createTextNode(enRaw.slice(lastIndex, match.index)));
+        }
+        const mark = document.createElement('span');
+        mark.className = 'rounded-md bg-amber-200/75 px-1 py-0.5 font-semibold text-stone-950 box-decoration-clone';
+        mark.textContent = match[1];
+        fragment.appendChild(mark);
+        lastIndex = pattern.lastIndex;
+      }
+
+      if (lastIndex < enRaw.length) {
+        fragment.appendChild(document.createTextNode(enRaw.slice(lastIndex)));
+      }
+      return fragment;
+    }
+
+    /**
+     * 把当前句子序列化回可编辑文本。
+     */
+    function serializeSentences(sentences) {
+      return sentences
+        .map((item) => (item.zh ? `${item.enRaw} | ${item.zh}` : item.enRaw))
+        .join('\n');
+    }
+
+    /**
+     * 标准化 BCP-47 语言标签，兼容 Android 常见的 en_US。
+     */
+    function normalizeLang(lang) {
+      return String(lang || '').replace(/_/g, '-');
+    }
+
+    /**
+     * 判断音色是否属于英语。
+     */
+    function isEnglishVoice(voice) {
+      return normalizeLang(voice.lang).toLowerCase().startsWith('en');
+    }
+
+    /**
+     * 根据语言筛选条件过滤英语音色。
+     */
+    function getFilteredVoices() {
+      const englishVoices = state.voices.filter(isEnglishVoice);
+      if (state.langFilter === 'all') return englishVoices;
+
+      if (state.langFilter === 'other') {
+        return englishVoices.filter((v) => {
+          const code = normalizeLang(v.lang).toLowerCase();
+          return !code.startsWith('en-us') && !code.startsWith('en-gb') && !code.startsWith('en-au');
+        });
+      }
+
+      const prefix = state.langFilter.toLowerCase();
+      return englishVoices.filter((v) => normalizeLang(v.lang).toLowerCase().startsWith(prefix));
+    }
+
+    /**
+     * 刷新音色下拉框，兼容手机端 getVoices() 初始为空的情况。
+     */
+    function refreshVoices() {
+      if (!('speechSynthesis' in window)) {
+        el.voiceSelect.innerHTML = '<option value="">当前浏览器不支持语音合成</option>';
+        el.voiceSelect.disabled = true;
+        el.voiceHint.textContent = '当前浏览器不支持 Web Speech API，请改用 Safari、Chrome 或 Edge。';
+        return;
+      }
+
+      try {
+        state.voices = window.speechSynthesis.getVoices() || [];
+      } catch (err) {
+        state.voices = [];
+      }
+
+      const filtered = getFilteredVoices();
+      const prevURI = state.selectedVoiceURI;
+      el.voiceSelect.innerHTML = '';
+
+      const fallbackOption = document.createElement('option');
+      fallbackOption.value = '';
+      fallbackOption.textContent = filtered.length
+        ? '自动匹配当前语言'
+        : '系统默认英语语音（列表暂未返回）';
+      el.voiceSelect.appendChild(fallbackOption);
+
+      for (const voice of filtered) {
+        const option = document.createElement('option');
+        option.value = voice.voiceURI;
+        const langTag = normalizeLang(voice.lang);
+        option.textContent = `${voice.name} (${langTag})`;
+        el.voiceSelect.appendChild(option);
+      }
+
+      const stillExists = filtered.some((v) => v.voiceURI === prevURI);
+      state.selectedVoiceURI = stillExists ? prevURI : '';
+      el.voiceSelect.value = state.selectedVoiceURI;
+
+      if (filtered.length > 0) {
+        el.voiceHint.textContent = `已加载 ${filtered.length} 个可选音色。切换语言或音色后，下次点击播放生效。`;
+      } else if (state.voices.length > 0) {
+        el.voiceHint.textContent = '当前筛选下暂无音色，播放时将按所选语言交由系统自动匹配。';
+      } else {
+        el.voiceHint.textContent = '手机浏览器常在首次点击后才加载音色列表；直接点播放通常也能发声。';
+      }
+    }
+
+    /**
+     * 清理循环定时器和播放状态。
+     */
+    function stopPlayback() {
+      state.playbackToken += 1;
+      if (state.repeatTimerId !== null) {
+        window.clearTimeout(state.repeatTimerId);
+        state.repeatTimerId = null;
+      }
+      state.isPlaying = false;
+      state.activeIndex = -1;
+
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (err) {
+          // 忽略部分内置浏览器的 cancel 异常
+        }
+      }
+      updateSentenceCardsUI();
+    }
+
+    /**
+     * 为当前朗读选择合适的音色与语言标签。
+     */
+    function resolveVoiceAndLang() {
+      const filtered = getFilteredVoices();
+      let voice = null;
+
+      if (state.selectedVoiceURI) {
+        voice = filtered.find((v) => v.voiceURI === state.selectedVoiceURI) || null;
+      }
+      if (!voice && filtered.length > 0) {
+        voice = filtered[0];
+      }
+
+      let lang = 'en-US';
+      if (voice && voice.lang) {
+        lang = normalizeLang(voice.lang);
+      } else if (state.langFilter !== 'all' && state.langFilter !== 'other') {
+        lang = state.langFilter;
+      }
+
+      return { voice, lang };
+    }
+
+    /**
+     * 朗读指定下标的句子，使用 playbackToken 防止旧回调串扰。
+     */
+    function speakSentence(index) {
+      if (!('speechSynthesis' in window)) {
+        showBanner('当前浏览器不支持自带语音朗读，请改用系统浏览器打开。');
+        return;
+      }
+
+      const item = state.sentences[index];
+      if (!item) return;
+
+      const token = ++state.playbackToken;
+      if (state.repeatTimerId !== null) {
+        window.clearTimeout(state.repeatTimerId);
+        state.repeatTimerId = null;
+      }
+
+      state.activeIndex = index;
+      state.isPlaying = true;
+      showBanner('');
+      updateSentenceCardsUI();
+
+      try {
+        window.speechSynthesis.cancel();
+      } catch (err) {
+        // 忽略 cancel 异常
+      }
+
+      const utterance = new SpeechSynthesisUtterance(item.enPlain);
+      const { voice, lang } = resolveVoiceAndLang();
+      if (voice) {
+        utterance.voice = voice;
+      }
+      utterance.lang = lang;
+      utterance.rate = state.rate;
+
+      utterance.onend = () => {
+        if (token !== state.playbackToken) return;
+
+        if (state.repeatCurrent) {
+          state.repeatTimerId = window.setTimeout(() => {
+            if (token !== state.playbackToken) return;
+            speakSentence(index);
+          }, REPEAT_PAUSE_MS);
+          return;
+        }
+
+        state.isPlaying = false;
+        updateSentenceCardsUI();
+      };
+
+      utterance.onerror = (event) => {
+        if (token !== state.playbackToken) return;
+        const reason = event && event.error ? String(event.error) : '';
+        // cancel() 触发的 interrupted / canceled 不算错误
+        if (reason === 'interrupted' || reason === 'canceled') return;
+
+        state.isPlaying = false;
+        updateSentenceCardsUI();
+        showBanner('朗读未能启动。手机端请在系统浏览器中打开，或先点一下页面再试。');
+      };
+
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        if (token !== state.playbackToken) return;
+        state.isPlaying = false;
+        updateSentenceCardsUI();
+        showBanner('调用系统语音失败，请检查浏览器语音设置。');
+      }
+    }
+
+    /**
+     * 点击某句的播放/停止按钮。
+     */
+    function toggleSentencePlayback(index) {
+      if (state.isPlaying && state.activeIndex === index) {
+        stopPlayback();
+      } else {
+        speakSentence(index);
+      }
+    }
+
+    /**
+     * 渲染语速按钮组。
+     */
+    function renderRateButtons() {
+      el.rateButtons.innerHTML = '';
+      for (const rate of RATE_OPTIONS) {
+        const active = rate === state.rate;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `${rate.toFixed(rate === 1 || rate === 1.5 ? 1 : 2).replace(/\.00$/, '.0')}x`;
+        btn.setAttribute('aria-pressed', String(active));
+        btn.className = active
+          ? 'min-h-[44px] rounded-xl border border-stone-900 bg-stone-900 text-sm font-semibold text-stone-50 transition active:scale-[0.99]'
+          : 'min-h-[44px] rounded-xl border border-stone-200 bg-white text-sm font-medium text-stone-700 hover:border-stone-300 transition active:scale-[0.99]';
+
+        btn.addEventListener('click', () => {
+          state.rate = rate;
+          renderRateButtons();
+          // 正在播放时按新语速重读当前句，体验更直观
+          if (state.isPlaying && state.activeIndex >= 0) {
+            speakSentence(state.activeIndex);
+          }
+        });
+        el.rateButtons.appendChild(btn);
+      }
+    }
+
+    /**
+     * 同步顶部三个开关按钮的视觉状态。
+     */
+    function renderToggleButtons() {
+      setToggleStyle(el.repeatToggleBtn, state.repeatCurrent, 'amber');
+      setToggleStyle(el.highlightToggleBtn, state.highlightActive, 'amber');
+      setToggleStyle(el.translationToggleBtn, state.showTranslation, 'dark');
+    }
+
+    function setToggleStyle(button, active, palette) {
+      button.setAttribute('aria-pressed', String(active));
+      const dot = button.querySelector('[data-dot]');
+
+      if (!active) {
+        button.className = 'min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm font-medium text-stone-700 transition active:scale-[0.99]';
+        if (dot) dot.className = 'h-2 w-2 rounded-full bg-stone-400';
+        return;
+      }
+
+      if (palette === 'dark') {
+        button.className = 'min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-stone-900 bg-stone-900 px-3.5 py-2.5 text-sm font-medium text-stone-50 transition active:scale-[0.99]';
+        if (dot) dot.className = 'h-2 w-2 rounded-full bg-amber-400';
+      } else {
+        button.className = 'min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-amber-400 bg-amber-100/80 px-3.5 py-2.5 text-sm font-medium text-amber-950 transition active:scale-[0.99]';
+        if (dot) dot.className = 'h-2 w-2 rounded-full bg-amber-600';
+      }
+    }
+
+    /**
+     * 创建播放/停止小图标。
+     */
+    function createPlayStopSvg(playing) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'h-4 w-4');
+      svg.setAttribute('fill', 'currentColor');
+      svg.setAttribute('aria-hidden', 'true');
+
+      if (playing) {
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', '6');
+        rect.setAttribute('y', '6');
+        rect.setAttribute('width', '12');
+        rect.setAttribute('height', '12');
+        rect.setAttribute('rx', '2');
+        svg.appendChild(rect);
+      } else {
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M8 5.5v13l10.5-6.5L8 5.5z');
+        svg.appendChild(path);
+      }
+      return svg;
+    }
+
+    /**
+     * 渲染完整句子列表。
+     */
+    function renderSentenceList() {
+      el.sentenceList.innerHTML = '';
+      el.sentenceCountBadge.textContent = `${state.sentences.length} 句`;
+
+      state.sentences.forEach((item, index) => {
+        const li = document.createElement('li');
+        li.dataset.index = String(index);
+
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-3 sm:gap-4';
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.dataset.playBtn = 'true';
+        playBtn.addEventListener('click', () => toggleSentencePlayback(index));
+
+        const content = document.createElement('div');
+        content.className = 'min-w-0 flex-1 pt-0.5';
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'flex items-center gap-2 mb-1';
+
+        const numTag = document.createElement('span');
+        numTag.className = 'text-xs font-semibold tabular-nums text-stone-400';
+        numTag.textContent = String(index + 1).padStart(2, '0');
+        metaRow.appendChild(numTag);
+
+        const playingTag = document.createElement('span');
+        playingTag.dataset.playingTag = 'true';
+        playingTag.className = 'hidden rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-medium text-amber-950';
+        playingTag.textContent = '朗读中';
+        metaRow.appendChild(playingTag);
+
+        const enP = document.createElement('p');
+        enP.className = 'text-[17px] sm:text-[18px] leading-[1.65] font-medium text-stone-900 break-words';
+        enP.appendChild(buildHighlightedFragment(item.enRaw));
+
+        content.appendChild(metaRow);
+        content.appendChild(enP);
+
+        if (item.zh) {
+          const zhP = document.createElement('p');
+          zhP.dataset.translation = 'true';
+          zhP.className = 'mt-2 text-sm leading-relaxed text-stone-600';
+          zhP.textContent = item.zh;
+          content.appendChild(zhP);
+        }
+
+        row.appendChild(playBtn);
+        row.appendChild(content);
+        li.appendChild(row);
+        el.sentenceList.appendChild(li);
+      });
+
+      updateSentenceCardsUI();
+    }
+
+    /**
+     * 局部更新每张句卡的播放按钮、当前句高亮与中文显隐。
+     */
+    function updateSentenceCardsUI() {
+      const cards = el.sentenceList.querySelectorAll('li');
+      cards.forEach((li, index) => {
+        const isCurrent = state.activeIndex === index;
+        const isPlayingThis = state.isPlaying && isCurrent;
+        const showActiveHighlight = state.highlightActive && isPlayingThis;
+
+        li.className = showActiveHighlight
+          ? 'rounded-2xl border-2 border-amber-400 bg-amber-50/75 p-4 sm:p-5 shadow-sm transition'
+          : 'rounded-2xl border border-stone-200/90 bg-[#fffdf9] p-4 sm:p-5 shadow-sm transition';
+
+        const playBtn = li.querySelector('[data-play-btn]');
+        if (playBtn) {
+          playBtn.className = isPlayingThis
+            ? 'shrink-0 h-11 w-11 rounded-xl border border-amber-600 bg-amber-600 text-white flex items-center justify-center shadow-sm transition active:scale-95'
+            : 'shrink-0 h-11 w-11 rounded-xl border border-stone-200 bg-stone-50 text-stone-800 hover:border-amber-400 hover:bg-amber-50 flex items-center justify-center transition active:scale-95';
+          playBtn.setAttribute('aria-label', isPlayingThis ? `停止第 ${index + 1} 句` : `朗读第 ${index + 1} 句`);
+          playBtn.innerHTML = '';
+          playBtn.appendChild(createPlayStopSvg(isPlayingThis));
+        }
+
+        const playingTag = li.querySelector('[data-playing-tag]');
+        if (playingTag) {
+          playingTag.classList.toggle('hidden', !isPlayingThis);
+        }
+
+        const zhP = li.querySelector('[data-translation]');
+        if (zhP) {
+          zhP.classList.toggle('hidden', !state.showTranslation);
+        }
+      });
+    }
+
+    /**
+     * 安全读取 localStorage。
+     */
+    function loadSavedRawText() {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        return saved && saved.trim() ? saved : DEFAULT_RAW_TEXT;
+      } catch (err) {
+        return DEFAULT_RAW_TEXT;
+      }
+    }
+
+    /**
+     * 安全写入 localStorage。
+     */
+    function saveRawText(rawText) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, rawText);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    /**
+     * 绑定交互事件。
+     */
+    function bindEvents() {
+      el.repeatToggleBtn.addEventListener('click', () => {
+        state.repeatCurrent = !state.repeatCurrent;
+        renderToggleButtons();
+      });
+
+      el.highlightToggleBtn.addEventListener('click', () => {
+        state.highlightActive = !state.highlightActive;
+        renderToggleButtons();
+        updateSentenceCardsUI();
+      });
+
+      el.translationToggleBtn.addEventListener('click', () => {
+        state.showTranslation = !state.showTranslation;
+        renderToggleButtons();
+        updateSentenceCardsUI();
+      });
+
+      el.stopAllBtn.addEventListener('click', () => {
+        stopPlayback();
+      });
+
+      el.langFilterSelect.addEventListener('change', (event) => {
+        state.langFilter = event.target.value;
+        refreshVoices();
+        if (state.isPlaying && state.activeIndex >= 0) {
+          speakSentence(state.activeIndex);
+        }
+      });
+
+      el.voiceSelect.addEventListener('change', (event) => {
+        state.selectedVoiceURI = event.target.value;
+        if (state.isPlaying && state.activeIndex >= 0) {
+          speakSentence(state.activeIndex);
+        }
+      });
+
+      el.importAccordionBtn.addEventListener('click', () => {
+        const expanded = el.importAccordionBtn.getAttribute('aria-expanded') === 'true';
+        el.importAccordionBtn.setAttribute('aria-expanded', String(!expanded));
+        el.importPanelBody.classList.toggle('hidden', expanded);
+        el.importChevron.textContent = expanded ? '展开' : '收起';
+      });
+
+      el.fillCurrentBtn.addEventListener('click', () => {
+        el.importTextarea.value = serializeSentences(state.sentences);
+        showBanner('已把当前句子填入输入框，可直接修改后保存。', 'stone');
+      });
+
+      el.applyImportBtn.addEventListener('click', () => {
+        const parsed = parseLines(el.importTextarea.value);
+        if (parsed.length === 0) {
+          showBanner('没有识别到有效句子，请至少输入一行英文。');
+          return;
+        }
+        stopPlayback();
+        state.sentences = parsed;
+        renderSentenceList();
+        const saved = saveRawText(serializeSentences(parsed));
+        showBanner(
+          saved
+            ? `已更新并保存 ${parsed.length} 句。`
+            : `已更新 ${parsed.length} 句（当前环境未启用本地保存）。`,
+          'stone'
+        );
+      });
+
+      el.resetDefaultBtn.addEventListener('click', () => {
+        stopPlayback();
+        state.sentences = parseLines(DEFAULT_RAW_TEXT);
+        el.importTextarea.value = DEFAULT_RAW_TEXT;
+        renderSentenceList();
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+          // 忽略存储限制
+        }
+        showBanner('已恢复默认的 20 句。', 'stone');
+      });
+
+      if ('speechSynthesis' in window) {
+        if (typeof window.speechSynthesis.addEventListener === 'function') {
+          window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+        } else {
+          window.speechSynthesis.onvoiceschanged = refreshVoices;
+        }
+      }
+
+      window.addEventListener('pagehide', stopPlayback);
+    }
+
+    // 初始化
+    function init() {
+      const initialRaw = loadSavedRawText();
+      const parsed = parseLines(initialRaw);
+      state.sentences = parsed.length > 0 ? parsed : parseLines(DEFAULT_RAW_TEXT);
+      el.importTextarea.value = serializeSentences(state.sentences);
+
+      renderRateButtons();
+      renderToggleButtons();
+      renderSentenceList();
+      refreshVoices();
+      bindEvents();
+
+      // 移动端常见延迟加载音色，补一次刷新
+      window.setTimeout(refreshVoices, 400);
+    }
+
+    init();
+  </script>
+</body>
+</html>
